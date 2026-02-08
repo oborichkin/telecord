@@ -112,6 +112,7 @@ class DiscordClient(discord.Client):
         guild = self.get_guild(self._guild_id)
         if guild:
             logger.info("Found guild: %s (ID: %s) - %d members", guild.name, guild.id, guild.member_count)
+            await self._initialize_state(guild)
         else:
             logger.warning("Could not find guild with ID %s", self._guild_id)
             if self.guilds:
@@ -122,6 +123,31 @@ class DiscordClient(discord.Client):
                 logger.info("Bot has not been invited to any servers")
 
         logger.info("Listening for events...")
+
+    async def _initialize_state(self, guild: discord.Guild) -> None:
+        """Initialize tracking with current state of the server."""
+        logger.info("Initializing state from current server data...")
+
+        stream_count = 0
+        game_count = 0
+
+        for member in guild.members:
+            # Check for active streams
+            if member.voice and member.voice.self_stream:
+                channel = member.voice.channel.name if member.voice.channel else "Unknown"
+                game = member.activity.name if member.activity and member.activity.type == discord.ActivityType.playing else None
+                _active_streams[member.id] = (member.display_name, game, channel)
+                stream_count += 1
+                logger.debug("Initialized active stream: %s streaming %s in #%s", member.display_name, game or "(no game)", channel)
+
+            # Check for games being played
+            if member.activity and member.activity.type == discord.ActivityType.playing:
+                game = member.activity.name
+                _current_players_by_game[game].add(member.id)
+                game_count += 1
+                logger.debug("Initialized game activity: %s playing %s", member.display_name, game)
+
+        logger.info("State initialized: %d active streams, %d games being played", stream_count, game_count)
 
     async def on_presence_update(self, before: discord.Member, after: discord.Member) -> None:
         """Called when a member's presence changes (including activity/game)."""

@@ -3,7 +3,7 @@
 import logging
 from typing import TYPE_CHECKING
 
-from telegram import Update
+from telegram import BotCommand, Update
 from telegram.constants import ParseMode
 from telegram.error import TelegramError
 from telegram.ext import Application, CommandHandler, ContextTypes
@@ -34,7 +34,19 @@ class TelegramClient:
         if self._application is None:
             self._application = Application.builder().token(settings.telegram_token).build()
             self._application.add_handler(CommandHandler("status", self._status_command))
+            await self._register_commands()
         return self._application
+
+    async def _register_commands(self) -> None:
+        """Register bot commands with Telegram."""
+        commands = [
+            BotCommand("status", "Show current Discord server status"),
+        ]
+        try:
+            await self._application.bot.set_my_commands(commands)
+            logger.info("Registered %d commands with Telegram", len(commands))
+        except TelegramError as e:
+            logger.error("Failed to register commands: %s", e)
 
     async def send_message(self, message: str) -> None:
         """Send a message to the configured Telegram chat."""
