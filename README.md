@@ -32,18 +32,48 @@ Telegram bot that notifies in a group chat when:
    # Edit .env with your tokens and IDs
    ```
 
+   For Docker, either create a `.env` file (used by docker-compose) or pass environment variables directly.
+
 6. **Invite the Discord bot to your server** with the OAuth2 URL generator in the Developer Portal:
    - Scope: `bot`
    - Permissions: `View Channels`
 
 ## Running
 
-```bash
-# Run directly with uv
-uv run telecord
+### Direct (with uv)
 
-# Or run the module
-uv run python -m telecord.main
+```bash
+uv run telecord
+uv run telecord --debug  # Enable debug logging
+```
+
+### Docker
+
+```bash
+# Build and run with docker-compose
+docker-compose up -d
+
+# Or build manually
+docker build -t telecord .
+
+# Run with environment variables (all required)
+docker run -d \
+  -e DISCORD_TOKEN="your_discord_token" \
+  -e TELEGRAM_TOKEN="your_telegram_token" \
+  -e TELEGRAM_CHAT_ID="123456789" \
+  -e DISCORD_GUILD_ID="123456789" \
+  telecord
+
+# Optional: Override defaults
+docker run -d \
+  -e DISCORD_TOKEN="your_discord_token" \
+  -e TELEGRAM_TOKEN="your_telegram_token" \
+  -e TELEGRAM_CHAT_ID="123456789" \
+  -e DISCORD_GUILD_ID="123456789" \
+  -e MIN_SAME_GAME_THRESHOLD=3 \
+  -e MIN_STREAM_DURATION_SECONDS=120 \
+  -e STREAM_RESTART_GRACE_PERIOD_SECONDS=600 \
+  telecord
 ```
 
 ## Development

@@ -2,7 +2,6 @@
 name = "telecord"
 version = "0.1.0"
 description = "Telegram bot that notifies when Discord users start streaming or playing the same game"
-readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "discord-py>=2.6.4",
