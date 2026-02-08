@@ -15,11 +15,25 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Stream notification tracking
 # Key: (member_id, game) -> notification_time
 _notified_streams: dict[tuple[int, str], float] = defaultdict(lambda: 0)
 
 # Key: member_id -> (task, game, start_time)
 _pending_stream_notifications: dict[int, tuple[asyncio.Task, str | None, float]] = {}
+
+# Game notification tracking
+# Key: game -> set of member_ids
+_current_players_by_game: dict[str, set[int]] = defaultdict(set)
+
+# Key: game -> (task, start_time)
+_pending_game_notifications: dict[str, tuple[asyncio.Task, float]] = {}
+
+# Key: game -> notification_time
+_notified_games: dict[str, float] = {}
+
+# Key: game -> time when last player stopped (became idle)
+_game_last_idle: dict[str, float] = {}
 
 
 class DiscordClient(discord.Client):
@@ -178,8 +192,122 @@ class DiscordClient(discord.Client):
 
     async def _handle_game_start(self, member: discord.Member, game: str) -> None:
         """Handle when a user starts playing a game."""
-        logger.info("[GAME START] %s started playing %s", member.display_name, game)
+        logger.debug("[GAME START] %s started playing %s", member.display_name, game)
+
+        # Add player to game tracking
+        _current_players_by_game[game].add(member.id)
+        player_count = len(_current_players_by_game[game])
+        threshold = settings.min_same_game_threshold
+
+        logger.debug("[GAME] %s now has %d players (threshold: %d)", game, player_count, threshold)
+
+        # Check if we reached the threshold
+        if player_count == threshold:
+            # Check grace period - only apply if game has been continuously played since last notification
+            last_notified = _notified_games.get(game, 0)
+            last_idle = _game_last_idle.get(game, 0)
+            grace_period = settings.stream_restart_grace_period_seconds
+
+            # Skip if: recently notified AND game hasn't been idle since then (continuous play)
+            if time.time() - last_notified < grace_period and last_idle < last_notified:
+                logger.debug(
+                    "[GAME] Skipping notification for %s (continuous play since last notification, %d players)",
+                    game,
+                    player_count,
+                )
+                return
+
+            # Only schedule if there isn't already a pending notification
+            if game in _pending_game_notifications:
+                logger.debug("[GAME] Notification already scheduled for %s", game)
+                return
+
+            # Schedule notification
+            delay = settings.min_stream_duration_seconds
+            logger.info(
+                "[GAME] %s reached %d players (notification in %ds)",
+                game,
+                player_count,
+                delay,
+            )
+
+            task = asyncio.create_task(self._delayed_game_notification(game))
+            _pending_game_notifications[game] = (task, time.time())
 
     async def _handle_game_stop(self, member: discord.Member, game: str) -> None:
         """Handle when a user stops playing a game."""
-        logger.info("[GAME STOP] %s stopped playing %s", member.display_name, game)
+        logger.debug("[GAME STOP] %s stopped playing %s", member.display_name, game)
+
+        # Remove player from game tracking
+        if game in _current_players_by_game:
+            _current_players_by_game[game].discard(member.id)
+            player_count = len(_current_players_by_game[game])
+
+            # If count dropped below threshold, cancel pending notification
+            threshold = settings.min_same_game_threshold
+            if player_count < threshold and game in _pending_game_notifications:
+                task, _ = _pending_game_notifications[game]
+                if not task.done():
+                    task.cancel()
+                    logger.debug(
+                        "[GAME] Cancelled notification for %s (dropped to %d players)",
+                        game,
+                        player_count,
+                    )
+                del _pending_game_notifications[game]
+
+            # Mark game as idle when last player stops
+            if not _current_players_by_game[game]:
+                del _current_players_by_game[game]
+                _game_last_idle[game] = time.time()
+                logger.debug("[GAME] %s is now idle (no more players)", game)
+
+    async def _delayed_game_notification(self, game: str) -> None:
+        """Send notification after game has had threshold players for the configured duration."""
+        try:
+            await asyncio.sleep(settings.min_stream_duration_seconds)
+
+            # Double-check we still have enough players
+            if game not in _current_players_by_game:
+                logger.debug("[GAME] %s no longer has any players", game)
+                return
+
+            player_ids = _current_players_by_game[game]
+            player_count = len(player_ids)
+
+            if player_count < settings.min_same_game_threshold:
+                logger.debug(
+                    "[GAME] %s dropped to %d players before notification",
+                    game,
+                    player_count,
+                )
+                return
+
+            # Mark as notified
+            _notified_games[game] = time.time()
+
+            # Get member names
+            members = []
+            guild = self.get_guild(self._guild_id)
+            if guild:
+                for member_id in player_ids:
+                    member = guild.get_member(member_id)
+                    if member:
+                        members.append(member.display_name)
+
+            logger.info(
+                "[GAME NOTIFICATION] %d users playing %s: %s",
+                player_count,
+                game,
+                ", ".join(members),
+            )
+
+            # Send to Telegram
+            await self._telegram.notify_same_game(game, members)
+
+        except asyncio.CancelledError:
+            # Task was cancelled (player count dropped below threshold)
+            pass
+        finally:
+            if game in _pending_game_notifications:
+                del _pending_game_notifications[game]
