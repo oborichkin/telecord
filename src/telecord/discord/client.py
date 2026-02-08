@@ -4,6 +4,7 @@ import asyncio
 import logging
 import time
 from collections import defaultdict
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import discord
@@ -35,18 +36,70 @@ _notified_games: dict[str, float] = {}
 # Key: game -> time when last player stopped (became idle)
 _game_last_idle: dict[str, float] = {}
 
+# Active streams tracking: member_id -> (username, game, channel_name)
+_active_streams: dict[int, tuple[str, str | None, str]] = {}
+
+
+@dataclass
+class StreamInfo:
+    """Information about an active stream."""
+
+    username: str
+    game: str | None
+    channel: str
+
+
+@dataclass
+class GameInfo:
+    """Information about a game being played."""
+
+    game: str
+    players: list[str]
+
+
+@dataclass
+class ServerStatus:
+    """Current status of the Discord server."""
+
+    streams: list[StreamInfo]
+    games: list[GameInfo]
+
 
 class DiscordClient(discord.Client):
     """Discord client that monitors voice states for streaming and game activity."""
 
-    def __init__(self, telegram_client: "TelegramClient") -> None:
+    def __init__(self) -> None:
         intents = discord.Intents.default()
         intents.guilds = True
         intents.voice_states = True
         intents.presences = True
         super().__init__(intents=intents)
         self._guild_id = settings.discord_guild_id
+        self._telegram: "TelegramClient | None" = None
+
+    def set_telegram_client(self, telegram_client: "TelegramClient") -> None:
+        """Set the Telegram client for sending notifications."""
         self._telegram = telegram_client
+
+    def get_status(self) -> ServerStatus:
+        """Get current server status including active streams and games."""
+        streams = []
+        for member_id, (username, game, channel) in _active_streams.items():
+            streams.append(StreamInfo(username=username, game=game, channel=channel))
+
+        games = []
+        for game, member_ids in _current_players_by_game.items():
+            players = []
+            guild = self.get_guild(self._guild_id)
+            if guild:
+                for member_id in member_ids:
+                    member = guild.get_member(member_id)
+                    if member:
+                        players.append(member.display_name)
+            if players:
+                games.append(GameInfo(game=game, players=sorted(players)))
+
+        return ServerStatus(streams=streams, games=games)
 
     async def setup_hook(self) -> None:
         """Called when the client is setting up."""
@@ -114,6 +167,9 @@ class DiscordClient(discord.Client):
         game = member.activity.name if member.activity and member.activity.type == discord.ActivityType.playing else None
         game_key = game or "no-game"
 
+        # Track active stream
+        _active_streams[member.id] = (member.display_name, game, channel)
+
         # Check if we recently notified about this user+game combination
         key = (member.id, game_key)
         last_notified = _notified_streams.get(key, 0)
@@ -149,6 +205,10 @@ class DiscordClient(discord.Client):
 
     async def _handle_stream_stop(self, member: discord.Member) -> None:
         """Handle when a user stops streaming."""
+        # Remove from active streams tracking
+        if member.id in _active_streams:
+            del _active_streams[member.id]
+
         # Cancel pending notification if exists
         if member.id in _pending_stream_notifications:
             task, game, _ = _pending_stream_notifications[member.id]
@@ -181,7 +241,8 @@ class DiscordClient(discord.Client):
                 logger.info("[STREAM NOTIFICATION] %s is streaming in #%s", member.display_name, channel)
 
             # Send to Telegram
-            await self._telegram.notify_stream_start(member.display_name, game)
+            if self._telegram:
+                await self._telegram.notify_stream_start(member.display_name, game)
 
         except asyncio.CancelledError:
             # Task was cancelled (user stopped streaming)
@@ -303,7 +364,8 @@ class DiscordClient(discord.Client):
             )
 
             # Send to Telegram
-            await self._telegram.notify_same_game(game, members)
+            if self._telegram:
+                await self._telegram.notify_same_game(game, members)
 
         except asyncio.CancelledError:
             # Task was cancelled (player count dropped below threshold)

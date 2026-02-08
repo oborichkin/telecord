@@ -1,28 +1,48 @@
-"""Telegram client for sending notifications."""
+"""Telegram client for sending notifications and handling commands."""
 
 import logging
+from typing import TYPE_CHECKING
 
-from telegram import Bot
+from telegram import Update
 from telegram.constants import ParseMode
 from telegram.error import TelegramError
+from telegram.ext import Application, CommandHandler, ContextTypes
 
 from telecord.config import settings
+
+if TYPE_CHECKING:
+    from telecord.discord.client import DiscordClient
 
 logger = logging.getLogger(__name__)
 
 
 class TelegramClient:
-    """Telegram client for sending notifications to a group chat."""
+    """Telegram client for sending notifications and handling commands."""
 
     def __init__(self) -> None:
-        self.bot = Bot(token=settings.telegram_token)
+        self._discord: "DiscordClient | None" = None
         self.chat_id = settings.telegram_chat_id
         self.topic_id = settings.telegram_topic_id
+        self._application: Application | None = None
+
+    def set_discord_client(self, discord_client: "DiscordClient") -> None:
+        """Set the Discord client for status queries."""
+        self._discord = discord_client
+
+    async def get_application(self) -> Application:
+        """Get or create the Telegram application."""
+        if self._application is None:
+            self._application = Application.builder().token(settings.telegram_token).build()
+            self._application.add_handler(CommandHandler("status", self._status_command))
+        return self._application
 
     async def send_message(self, message: str) -> None:
         """Send a message to the configured Telegram chat."""
+        if self._application is None:
+            return
+
         try:
-            await self.bot.send_message(
+            await self._application.bot.send_message(
                 chat_id=self.chat_id,
                 message_thread_id=self.topic_id,
                 text=message,
@@ -31,6 +51,41 @@ class TelegramClient:
             logger.debug("Message sent to Telegram")
         except TelegramError as e:
             logger.error("Failed to send Telegram message: %s", e)
+
+    async def _status_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Handle the /status command."""
+        if self._discord is None:
+            await update.effective_message.reply_text("Discord client not initialized.")
+            return
+
+        status = self._discord.get_status()
+
+        lines = ["📊 <b>Discord Server Status</b>"]
+
+        if status.streams:
+            lines.append(f"\n🔴 <b>Active Streams ({len(status.streams)})</b>:")
+            for stream in status.streams:
+                if stream.game:
+                    lines.append(f"  • {stream.username} streaming <b>{stream.game}</b> in #{stream.channel}")
+                else:
+                    lines.append(f"  • {stream.username} streaming in #{stream.channel}")
+        else:
+            lines.append("\n🔴 <b>No active streams</b>")
+
+        if status.games:
+            lines.append(f"\n🎮 <b>Games Being Played ({len(status.games)})</b>:")
+            for game_info in sorted(status.games, key=lambda g: g.game.lower()):
+                players_str = ", ".join(game_info.players)
+                lines.append(f"  • <b>{game_info.game}</b>: {players_str}")
+        else:
+            lines.append("\n🎮 <b>No games being played</b>")
+
+        message = "\n".join(lines)
+
+        try:
+            await update.effective_message.reply_text(message, parse_mode=ParseMode.HTML)
+        except TelegramError as e:
+            logger.error("Failed to send status message: %s", e)
 
     async def notify_stream_start(self, username: str, game: str | None = None) -> None:
         """Notify that a user has started streaming on Discord."""
