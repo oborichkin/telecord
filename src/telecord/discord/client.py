@@ -4,10 +4,14 @@ import asyncio
 import logging
 import time
 from collections import defaultdict
+from typing import TYPE_CHECKING
 
 import discord
 
 from telecord.config import settings
+
+if TYPE_CHECKING:
+    from telecord.telegram.client import TelegramClient
 
 logger = logging.getLogger(__name__)
 
@@ -21,13 +25,14 @@ _pending_stream_notifications: dict[int, tuple[asyncio.Task, str | None, float]]
 class DiscordClient(discord.Client):
     """Discord client that monitors voice states for streaming and game activity."""
 
-    def __init__(self) -> None:
+    def __init__(self, telegram_client: "TelegramClient") -> None:
         intents = discord.Intents.default()
         intents.guilds = True
         intents.voice_states = True
         intents.presences = True
         super().__init__(intents=intents)
         self._guild_id = settings.discord_guild_id
+        self._telegram = telegram_client
 
     async def setup_hook(self) -> None:
         """Called when the client is setting up."""
@@ -161,8 +166,8 @@ class DiscordClient(discord.Client):
             else:
                 logger.info("[STREAM NOTIFICATION] %s is streaming in #%s", member.display_name, channel)
 
-            # TODO: Send to Telegram
-            # await telegram_client.notify_stream_start(member.display_name, game)
+            # Send to Telegram
+            await self._telegram.notify_stream_start(member.display_name, game)
 
         except asyncio.CancelledError:
             # Task was cancelled (user stopped streaming)

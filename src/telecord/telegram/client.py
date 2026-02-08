@@ -17,12 +17,14 @@ class TelegramClient:
     def __init__(self) -> None:
         self.bot = Bot(token=settings.telegram_token)
         self.chat_id = settings.telegram_chat_id
+        self.topic_id = settings.telegram_topic_id
 
     async def send_message(self, message: str) -> None:
         """Send a message to the configured Telegram chat."""
         try:
             await self.bot.send_message(
                 chat_id=self.chat_id,
+                message_thread_id=self.topic_id,
                 text=message,
                 parse_mode=ParseMode.HTML,
             )

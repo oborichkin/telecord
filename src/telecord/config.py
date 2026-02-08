@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # Telegram Chat ID to send notifications to
     telegram_chat_id: int
 
+    # Optional: Telegram topic ID to send notifications to (for group chats with topics)
+    telegram_topic_id: int | None = None
+
     # Discord Guild (Server) ID to monitor
     discord_guild_id: int
 

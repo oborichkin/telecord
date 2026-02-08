@@ -7,6 +7,7 @@ import logging
 from telecord import __version__
 from telecord.config import settings
 from telecord.discord.client import DiscordClient
+from telecord.telegram.client import TelegramClient
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +31,9 @@ async def run() -> None:
     logger.debug("Min stream duration: %d seconds", settings.min_stream_duration_seconds)
     logger.debug("Stream restart grace period: %d seconds", settings.stream_restart_grace_period_seconds)
 
-    client = DiscordClient()
-    await client.start(settings.discord_token)
+    telegram_client = TelegramClient()
+    discord_client = DiscordClient(telegram_client)
+    await discord_client.start(settings.discord_token)
 
 
 def run_sync(debug: bool = False) -> None:
