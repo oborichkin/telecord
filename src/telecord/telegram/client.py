@@ -2,6 +2,7 @@
 
 import logging
 from typing import TYPE_CHECKING
+from xml.sax.saxutils import escape
 
 from telegram import BotCommand, Update
 from telegram.constants import ParseMode
@@ -14,6 +15,19 @@ if TYPE_CHECKING:
     from telecord.discord.client import DiscordClient
 
 logger = logging.getLogger(__name__)
+
+
+def _escape_html(text: str) -> str:
+    """Escape HTML special characters to prevent injection attacks.
+
+    Args:
+        text: The text to escape
+
+    Returns:
+        The escaped text safe for use in HTML-formatted messages
+    """
+    # escape() handles &, <, > by default
+    return escape(text)
 
 
 class TelegramClient:
@@ -66,6 +80,11 @@ class TelegramClient:
 
     async def _status_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Handle the /status command."""
+        # Only respond in the configured chat
+        if update.effective_chat.id != self.chat_id:
+            logger.debug("Ignored /status command from unauthorized chat %s", update.effective_chat.id)
+            return
+
         if self._discord is None:
             await update.effective_message.reply_text("Discord client not initialized.")
             return
@@ -77,18 +96,22 @@ class TelegramClient:
         if status.streams:
             lines.append(f"\n🔴 <b>Active Streams ({len(status.streams)})</b>:")
             for stream in status.streams:
+                safe_username = _escape_html(stream.username)
+                safe_channel = _escape_html(stream.channel)
                 if stream.game:
-                    lines.append(f"  • {stream.username} streaming <b>{stream.game}</b> in #{stream.channel}")
+                    safe_game = _escape_html(stream.game)
+                    lines.append(f"  • {safe_username} streaming <b>{safe_game}</b> in #{safe_channel}")
                 else:
-                    lines.append(f"  • {stream.username} streaming in #{stream.channel}")
+                    lines.append(f"  • {safe_username} streaming in #{safe_channel}")
         else:
             lines.append("\n🔴 <b>No active streams</b>")
 
         if status.games:
             lines.append(f"\n🎮 <b>Games Being Played ({len(status.games)})</b>:")
             for game_info in sorted(status.games, key=lambda g: g.game.lower()):
-                players_str = ", ".join(game_info.players)
-                lines.append(f"  • <b>{game_info.game}</b>: {players_str}")
+                safe_game = _escape_html(game_info.game)
+                safe_players = ", ".join(_escape_html(p) for p in game_info.players)
+                lines.append(f"  • <b>{safe_game}</b>: {safe_players}")
         else:
             lines.append("\n🎮 <b>No games being played</b>")
 
@@ -101,14 +124,17 @@ class TelegramClient:
 
     async def notify_stream_start(self, username: str, game: str | None = None) -> None:
         """Notify that a user has started streaming on Discord."""
+        safe_username = _escape_html(username)
         if game:
-            message = f"🔴 <b>{username}</b> started streaming <b>{game}</b>!"
+            safe_game = _escape_html(game)
+            message = f"🔴 <b>{safe_username}</b> started streaming <b>{safe_game}</b>!"
         else:
-            message = f"🔴 <b>{username}</b> started streaming on Discord!"
+            message = f"🔴 <b>{safe_username}</b> started streaming on Discord!"
         await self.send_message(message)
 
     async def notify_same_game(self, game: str, usernames: list[str]) -> None:
         """Notify that multiple users are playing the same game."""
-        users_list = "\n".join(f"  • {user}" for user in usernames)
-        message = f"🎮 <b>{len(usernames)} users</b> playing <b>{game}</b>:\n{users_list}"
+        safe_game = _escape_html(game)
+        safe_users = "\n".join(f"  • {_escape_html(user)}" for user in usernames)
+        message = f"🎮 <b>{len(usernames)} users</b> playing <b>{safe_game}</b>:\n{safe_users}"
         await self.send_message(message)

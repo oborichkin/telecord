@@ -109,20 +109,32 @@ class DiscordClient(discord.Client):
         """Called when the client is ready."""
         logger.info("Connected to Discord (cached %d guild(s))", len(self.guilds))
 
+        # Enforce single-guild operation: leave any guilds that don't match our configured guild
+        await self._enforce_single_guild()
+
         guild = self.get_guild(self._guild_id)
         if guild:
             logger.info("Found guild: %s (ID: %s) - %d members", guild.name, guild.id, guild.member_count)
             await self._initialize_state(guild)
         else:
-            logger.warning("Could not find guild with ID %s", self._guild_id)
-            if self.guilds:
-                logger.info("Available guilds:")
-                for g in self.guilds:
-                    logger.info("  - %s (ID: %s)", g.name, g.id)
-            else:
-                logger.info("Bot has not been invited to any servers")
+            logger.error("Could not find guild with ID %s", self._guild_id)
+            logger.error("Bot is not in the configured Discord server. Terminating.")
+            await self.close()
 
         logger.info("Listening for events...")
+
+    async def on_guild_join(self, guild: discord.Guild) -> None:
+        """Called when the bot joins a new guild. Enforce single-guild policy."""
+        if guild.id != self._guild_id:
+            logger.warning("Bot was added to unauthorized guild '%s' (ID: %s). Leaving.", guild.name, guild.id)
+            await guild.leave()
+
+    async def _enforce_single_guild(self) -> None:
+        """Ensure the bot is only in the configured guild. Leave any others."""
+        for guild in self.guilds:
+            if guild.id != self._guild_id:
+                logger.warning("Leaving unauthorized guild '%s' (ID: %s)", guild.name, guild.id)
+                await guild.leave()
 
     async def _initialize_state(self, guild: discord.Guild) -> None:
         """Initialize tracking with current state of the server."""
