@@ -1,0 +1,9 @@
+{
+  "postEdit": [
+    "uv run ruff check --fix \"$FILE\""
+  ],
+  "preCommit": [
+    "uv run ruff check .",
+    "uv run pytest"
+  ]
+}

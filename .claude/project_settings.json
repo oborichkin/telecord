@@ -1,0 +1,6 @@
+{
+  "confirmDangerousRequests": true,
+  "enableAutoApprove": ["read", "grep", "glob"],
+  "suppressConfirm": false,
+  "maximizeAgentDetail": true
+}
