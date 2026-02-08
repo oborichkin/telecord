@@ -20,6 +20,8 @@ def setup_logging(debug: bool = False) -> None:
         format="%(asctime)s | %(levelname)-8s | %(name)s: %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
+    # Suppress httpx logging (telegram API requests)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 async def run() -> None:
