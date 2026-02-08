@@ -26,7 +26,7 @@ build-backend = "hatchling.build"
 packages = ["src/telecord"]
 
 [project.scripts]
-telecord = "telecord.main:run"
+telecord = "telecord.bot:main"
 
 [tool.ruff]
 line-length = 100

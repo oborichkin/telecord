@@ -28,5 +28,11 @@ class Settings(BaseSettings):
     # Minimum number of users playing the same game to trigger notification
     min_same_game_threshold: int = 2
 
+    # Minimum duration (in seconds) a stream must run before notifying
+    min_stream_duration_seconds: int = 60
+
+    # Grace period (in seconds) to avoid re-notifying about the same stream/game
+    stream_restart_grace_period_seconds: int = 300
+
 
 settings = Settings()
