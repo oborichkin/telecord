@@ -19,25 +19,31 @@ class NotificationTemplates(BaseModel):
     - {game}: The game being played (if any)
     - {channel}: The Discord channel name where the stream is happening
     - {count}: Number of users playing the same game
+    - {deep_link}: Clickable HTML link to open the stream in Discord (only for stream notifications)
     """
 
     # Template for stream notifications when a game is being streamed
-    # Placeholders: {username}, {game}, {channel}
+    # Placeholders: {username}, {game}, {channel}, {deep_link}
     stream_with_game: str = (
-        '🔴 <b>{username}</b> started streaming <b>{game}</b> in #{channel}!'
+        '🔴 <b>{username}</b> started streaming <b>{game}</b> in #{channel}!\n{deep_link}'
     )
 
     # Template for stream notifications when no game is detected
-    # Placeholders: {username}, {channel}
-    stream_without_game: str = '🔴 <b>{username}</b> started streaming in #{channel}!'
+    # Placeholders: {username}, {channel}, {deep_link}
+    stream_without_game: str = '🔴 <b>{username}</b> started streaming in #{channel}!\n{deep_link}'
 
     # Template for "same game" notifications (multiple users playing the same game)
-    # Placeholders: {count}, {game}
-    same_game_header: str = '🎮 <b>{count} users</b> playing <b>{game}</b>:'
+    # Placeholders: {count}, {game}, {deep_link}
+    # {deep_link} is only included if all players are in the same voice channel
+    same_game_header: str = '🎮 <b>{count} users</b> playing <b>{game}</b>:{deep_link}'
 
     # Template for each username in the same game notification (per user)
     # Placeholders: {username}
     same_game_user_format: str = '  • {username}'
+
+    # Text for the clickable deep link (used as {deep_link} placeholder in stream templates)
+    # This is wrapped in an HTML <a> tag automatically
+    deep_link_text: str = 'Open in Discord'
 
 
 def _load_yaml_config(config_path: str | Path = "config.yaml") -> dict:

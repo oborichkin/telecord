@@ -4,6 +4,10 @@ Telegram bot that notifies in a group chat when:
 - Someone starts streaming in a Discord server
 - Multiple people start playing the same game
 
+Notifications include clickable deep links that open the Discord app:
+- **Stream notifications**: Links directly to the voice channel where the stream is happening
+- **Same game notifications**: Links to the voice channel when all players are together
+
 ## Setup
 
 1. **Install dependencies** (requires [uv](https://github.com/astral-sh/uv)):

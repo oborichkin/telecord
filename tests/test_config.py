@@ -22,13 +22,14 @@ class TestNotificationTemplates:
         """Test that default templates are set correctly."""
         templates = NotificationTemplates()
         default_with_game = (
-            "🔴 <b>{username}</b> started streaming <b>{game}</b> in #{channel}!"
+            "🔴 <b>{username}</b> started streaming <b>{game}</b> in #{channel}!\n{deep_link}"
         )
-        default_without_game = "🔴 <b>{username}</b> started streaming in #{channel}!"
+        default_without_game = "🔴 <b>{username}</b> started streaming in #{channel}!\n{deep_link}"
         assert templates.stream_with_game == default_with_game
         assert templates.stream_without_game == default_without_game
-        assert templates.same_game_header == "🎮 <b>{count} users</b> playing <b>{game}</b>:"
+        assert templates.same_game_header == "🎮 <b>{count} users</b> playing <b>{game}</b>:{deep_link}"
         assert templates.same_game_user_format == "  • {username}"
+        assert templates.deep_link_text == "Open in Discord"
 
     def test_custom_values(self) -> None:
         """Test that custom templates can be set."""
@@ -49,9 +50,10 @@ class TestNotificationTemplates:
             stream_with_game="Custom {username} playing {game}",
         )
         assert templates.stream_with_game == "Custom {username} playing {game}"
-        default_template = "🔴 <b>{username}</b> started streaming in #{channel}!"
+        default_template = "🔴 <b>{username}</b> started streaming in #{channel}!\n{deep_link}"
         assert templates.stream_without_game == default_template
-        assert templates.same_game_header == "🎮 <b>{count} users</b> playing <b>{game}</b>:"
+        default_header = "🎮 <b>{count} users</b> playing <b>{game}</b>:{deep_link}"
+        assert templates.same_game_header == default_header
         assert templates.same_game_user_format == "  • {username}"
 
     def test_template_formatting(self) -> None:
@@ -60,17 +62,21 @@ class TestNotificationTemplates:
 
         # Stream with game
         message = templates.stream_with_game.format(
-            username="Alice", game="Minecraft", channel="General"
+            username="Alice", game="Minecraft", channel="General", deep_link='<a href="https://example.com">Link</a>'
         )
-        assert message == "🔴 <b>Alice</b> started streaming <b>Minecraft</b> in #General!"
+        assert message == "🔴 <b>Alice</b> started streaming <b>Minecraft</b> in #General!\n<a href=\"https://example.com\">Link</a>"
 
         # Stream without game
-        message = templates.stream_without_game.format(username="Bob", channel="Gaming")
-        assert message == "🔴 <b>Bob</b> started streaming in #Gaming!"
+        message = templates.stream_without_game.format(username="Bob", channel="Gaming", deep_link='<a href="https://example.com">Link</a>')
+        assert message == "🔴 <b>Bob</b> started streaming in #Gaming!\n<a href=\"https://example.com\">Link</a>"
 
-        # Same game header
-        header = templates.same_game_header.format(count=3, game="Valorant")
-        assert header == "🎮 <b>3 users</b> playing <b>Valorant</b>:"
+        # Same game header with deep link
+        header = templates.same_game_header.format(count=3, game="Valorant", deep_link='\n<a href="https://example.com">Join</a>')
+        assert header == "🎮 <b>3 users</b> playing <b>Valorant</b>:\n<a href=\"https://example.com\">Join</a>"
+
+        # Same game header without deep link
+        header = templates.same_game_header.format(count=2, game="Minecraft", deep_link='')
+        assert header == "🎮 <b>2 users</b> playing <b>Minecraft</b>:"
 
         # Same game user format
         user_line = templates.same_game_user_format.format(username="Charlie")
@@ -247,10 +253,11 @@ class TestSettings:
 
         # Use a non-existent config path
         settings = Settings.load(env_file=None, config_yaml=str(tmp_path / "nonexistent.yaml"))
-        default_with = "🔴 <b>{username}</b> started streaming <b>{game}</b> in #{channel}!"
-        default_without = "🔴 <b>{username}</b> started streaming in #{channel}!"
+        default_with = "🔴 <b>{username}</b> started streaming <b>{game}</b> in #{channel}!\n{deep_link}"
+        default_without = "🔴 <b>{username}</b> started streaming in #{channel}!\n{deep_link}"
         assert settings.notification_templates.stream_with_game == default_with
         assert settings.notification_templates.stream_without_game == default_without
+        assert settings.notification_templates.deep_link_text == "Open in Discord"
 
     def test_custom_notification_templates(self, tmp_path: Path) -> None:
         """Test that custom templates are loaded from config."""
@@ -296,8 +303,10 @@ class TestSettings:
         settings = Settings.load(env_file=None, config_yaml=str(config_path))
         assert settings.notification_templates.stream_with_game == "Custom {username}"
         # Other templates should use defaults
-        default_template = "🔴 <b>{username}</b> started streaming in #{channel}!"
+        default_template = "🔴 <b>{username}</b> started streaming in #{channel}!\n{deep_link}"
         assert settings.notification_templates.stream_without_game == default_template
+        # deep_link setting should also use default
+        assert settings.notification_templates.deep_link_text == "Open in Discord"
 
     def test_load_method_with_env_file(self, tmp_path: Path) -> None:
         """Test Settings.load() with a custom .env file."""

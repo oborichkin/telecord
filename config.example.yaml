@@ -9,20 +9,27 @@
 # All messages support HTML formatting (<b>bold</b>, <i>italic</i>, etc.)
 notification_templates:
   # Template for stream notifications when a game is being streamed
-  # Available placeholders: {username}, {game}, {channel}
-  stream_with_game: '🔴 <b>{username}</b> started streaming <b>{game}</b> in #{channel}!'
+  # Available placeholders: {username}, {game}, {channel}, {deep_link}
+  # {deep_link} is replaced with a clickable link to open the stream in Discord
+  stream_with_game: '🔴 <b>{username}</b> started streaming <b>{game}</b> in #{channel}!\n{deep_link}'
 
   # Template for stream notifications when no game is detected
-  # Available placeholders: {username}, {channel}
-  stream_without_game: '🔴 <b>{username}</b> started streaming in #{channel}!'
+  # Available placeholders: {username}, {channel}, {deep_link}
+  stream_without_game: '🔴 <b>{username}</b> started streaming in #{channel}!\n{deep_link}'
 
   # Template for "same game" notifications header
-  # Available placeholders: {count}, {game}
-  same_game_header: '🎮 <b>{count} users</b> playing <b>{game}</b>:'
+  # Available placeholders: {count}, {game}, {deep_link}
+  # {deep_link} is only included if all players are in the same voice channel
+  same_game_header: '🎮 <b>{count} users</b> playing <b>{game}</b>:{deep_link}'
 
   # Template for each username in the same game notification
   # Available placeholders: {username}
   same_game_user_format: '  • {username}'
+
+  # Text for the clickable deep link (used as {deep_link} placeholder in stream templates)
+  # This is automatically wrapped in an HTML <a> tag
+  # Remove {deep_link} from stream templates above if you don't want a link
+  deep_link_text: 'Open in Discord'
 
 # Examples of alternative styles:
 #

@@ -123,7 +123,11 @@ class TelegramClient:
             logger.error("Failed to send status message: %s", e)
 
     async def notify_stream_start(
-        self, username: str, game: str | None = None, channel: str = "Unknown"
+        self,
+        username: str,
+        game: str | None = None,
+        channel: str = "Unknown",
+        channel_id: int | None = None,
     ) -> None:
         """Notify that a user has started streaming on Discord.
 
@@ -131,32 +135,54 @@ class TelegramClient:
             username: The display name of the user who started streaming.
             game: The game being played (if detected).
             channel: The Discord channel name where the stream is happening.
+            channel_id: The Discord channel ID for deep linking (optional).
         """
         templates = settings.notification_templates
         safe_username = _escape_html(username)
         safe_channel = _escape_html(channel)
 
+        # Build the deep link HTML if we have channel_id
+        deep_link = ""
+        if channel_id:
+            url = f"discord://-/channels/{settings.discord_guild_id}/{channel_id}"
+            safe_text = _escape_html(templates.deep_link_text)
+            deep_link = f'<a href="{url}">{safe_text}</a>'
+
         if game:
             safe_game = _escape_html(game)
             message = templates.stream_with_game.format(
-                username=safe_username, game=safe_game, channel=safe_channel
+                username=safe_username, game=safe_game, channel=safe_channel, deep_link=deep_link
             )
         else:
             message = templates.stream_without_game.format(
-                username=safe_username, channel=safe_channel
+                username=safe_username, channel=safe_channel, deep_link=deep_link
             )
+
         await self.send_message(message)
 
-    async def notify_same_game(self, game: str, usernames: list[str]) -> None:
+    async def notify_same_game(
+        self, game: str, usernames: list[str], channel_id: int | None = None
+    ) -> None:
         """Notify that multiple users are playing the same game.
 
         Args:
             game: The name of the game being played.
             usernames: List of usernames playing the game.
+            channel_id: The Discord voice channel ID where all players are (optional).
         """
         templates = settings.notification_templates
         safe_game = _escape_html(game)
-        header = templates.same_game_header.format(count=len(usernames), game=safe_game)
+
+        # Build the deep link if all players are in the same voice channel
+        deep_link = ""
+        if channel_id:
+            url = f"discord://-/channels/{settings.discord_guild_id}/{channel_id}"
+            safe_text = _escape_html(templates.deep_link_text)
+            deep_link = f'\n<a href="{url}">{safe_text}</a>'
+
+        header = templates.same_game_header.format(
+            count=len(usernames), game=safe_game, deep_link=deep_link
+        )
         safe_users = "\n".join(
             templates.same_game_user_format.format(username=_escape_html(user))
             for user in usernames

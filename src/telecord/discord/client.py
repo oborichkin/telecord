@@ -24,8 +24,9 @@ _notified_streams: dict[tuple[int, str], float] = defaultdict(lambda: 0)
 _pending_stream_notifications: dict[int, tuple[asyncio.Task, str | None, float]] = {}
 
 # Game notification tracking
-# Key: game -> set of member_ids
-_current_players_by_game: dict[str, set[int]] = defaultdict(set)
+# Key: game -> dict of member_id -> voice_channel_id
+# Tracks which voice channel each player is in (None if not in voice)
+_current_players_by_game: dict[str, dict[int, int | None]] = defaultdict(dict)
 
 # Key: game -> (task, start_time)
 _pending_game_notifications: dict[str, tuple[asyncio.Task, float]] = {}
@@ -88,11 +89,11 @@ class DiscordClient(discord.Client):
             streams.append(StreamInfo(username=username, game=game, channel=channel))
 
         games = []
-        for game, member_ids in _current_players_by_game.items():
+        for game, player_channels in _current_players_by_game.items():
             players = []
             guild = self.get_guild(self._guild_id)
             if guild:
-                for member_id in member_ids:
+                for member_id in player_channels:
                     member = guild.get_member(member_id)
                     if member:
                         players.append(member.display_name)
@@ -155,9 +156,10 @@ class DiscordClient(discord.Client):
             # Check for games being played
             if member.activity and member.activity.type == discord.ActivityType.playing:
                 game = member.activity.name
-                _current_players_by_game[game].add(member.id)
+                voice_channel_id = member.voice.channel.id if member.voice and member.voice.channel else None
+                _current_players_by_game[game][member.id] = voice_channel_id
                 game_count += 1
-                logger.debug("Initialized game activity: %s playing %s", member.display_name, game)
+                logger.debug("Initialized game activity: %s playing %s (voice: %s)", member.display_name, game, voice_channel_id or "none")
 
         logger.info("State initialized: %d active streams, %d games being played", stream_count, game_count)
 
@@ -280,7 +282,8 @@ class DiscordClient(discord.Client):
 
             # Send to Telegram
             if self._telegram:
-                await self._telegram.notify_stream_start(member.display_name, game, channel)
+                channel_id = voice_state.channel.id if voice_state and voice_state.channel else None
+                await self._telegram.notify_stream_start(member.display_name, game, channel, channel_id)
 
         except asyncio.CancelledError:
             # Task was cancelled (user stopped streaming)
@@ -291,10 +294,11 @@ class DiscordClient(discord.Client):
 
     async def _handle_game_start(self, member: discord.Member, game: str) -> None:
         """Handle when a user starts playing a game."""
-        logger.debug("[GAME START] %s started playing %s", member.display_name, game)
+        voice_channel_id = member.voice.channel.id if member.voice and member.voice.channel else None
+        logger.debug("[GAME START] %s started playing %s (voice: %s)", member.display_name, game, voice_channel_id or "none")
 
-        # Add player to game tracking
-        _current_players_by_game[game].add(member.id)
+        # Add player to game tracking with voice channel
+        _current_players_by_game[game][member.id] = voice_channel_id
         player_count = len(_current_players_by_game[game])
         threshold = settings.min_same_game_threshold
 
@@ -339,7 +343,7 @@ class DiscordClient(discord.Client):
 
         # Remove player from game tracking
         if game in _current_players_by_game:
-            _current_players_by_game[game].discard(member.id)
+            _current_players_by_game[game].pop(member.id, None)
             player_count = len(_current_players_by_game[game])
 
             # If count dropped below threshold, cancel pending notification
@@ -371,8 +375,8 @@ class DiscordClient(discord.Client):
                 logger.debug("[GAME] %s no longer has any players", game)
                 return
 
-            player_ids = _current_players_by_game[game]
-            player_count = len(player_ids)
+            player_channels = _current_players_by_game[game]
+            player_count = len(player_channels)
 
             if player_count < settings.min_same_game_threshold:
                 logger.debug(
@@ -385,14 +389,25 @@ class DiscordClient(discord.Client):
             # Mark as notified
             _notified_games[game] = time.time()
 
-            # Get member names
+            # Get member names and check if all players are in the same voice channel
             members = []
+            voice_channel_ids = set()
             guild = self.get_guild(self._guild_id)
             if guild:
-                for member_id in player_ids:
+                for member_id, channel_id in player_channels.items():
                     member = guild.get_member(member_id)
                     if member:
                         members.append(member.display_name)
+                    if channel_id:
+                        voice_channel_ids.add(channel_id)
+
+            # Determine the common voice channel (if all players are in the same one)
+            common_channel_id = None
+            if len(voice_channel_ids) == 1:
+                common_channel_id = voice_channel_ids.pop()
+                logger.debug("[GAME] All %d players are in voice channel %s", player_count, common_channel_id)
+            elif voice_channel_ids:
+                logger.debug("[GAME] Players are in %d different voice channels, no link will be included", len(voice_channel_ids))
 
             logger.info(
                 "[GAME NOTIFICATION] %d users playing %s: %s",
@@ -403,7 +418,7 @@ class DiscordClient(discord.Client):
 
             # Send to Telegram
             if self._telegram:
-                await self._telegram.notify_same_game(game, members)
+                await self._telegram.notify_same_game(game, members, common_channel_id)
 
         except asyncio.CancelledError:
             # Task was cancelled (player count dropped below threshold)
