@@ -1,0 +1,41 @@
+# Telecord Configuration File
+# This file is optional - if not present, default notification templates will be used.
+#
+# Place this file as "config.yaml" in the same directory as your .env file.
+# All values in this file are optional - you can override only what you need.
+
+# Notification templates configuration
+# Templates use Python str.format() syntax with placeholders like {username}, {game}, etc.
+# All messages support HTML formatting (<b>bold</b>, <i>italic</i>, etc.)
+notification_templates:
+  # Template for stream notifications when a game is being streamed
+  # Available placeholders: {username}, {game}, {channel}
+  stream_with_game: '🔴 <b>{username}</b> started streaming <b>{game}</b> in #{channel}!'
+
+  # Template for stream notifications when no game is detected
+  # Available placeholders: {username}, {channel}
+  stream_without_game: '🔴 <b>{username}</b> started streaming in #{channel}!'
+
+  # Template for "same game" notifications header
+  # Available placeholders: {count}, {game}
+  same_game_header: '🎮 <b>{count} users</b> playing <b>{game}</b>:'
+
+  # Template for each username in the same game notification
+  # Available placeholders: {username}
+  same_game_user_format: '  • {username}'
+
+# Examples of alternative styles:
+#
+# Minimalist style:
+# notification_templates:
+#   stream_with_game: '{username} streaming {game} in #{channel}'
+#   stream_without_game: '{username} streaming in #{channel}'
+#   same_game_header: '{count} playing {game}:'
+#   same_game_user_format: '- {username}'
+#
+# More detailed style:
+# notification_templates:
+#   stream_with_game: '📺 <b>LIVE!</b> {username} is now streaming <b>{game}</b>!\n📍 Channel: #{channel}'
+#   stream_without_game: '📺 <b>LIVE!</b> {username} is streaming!\n📍 Channel: #{channel}'
+#   same_game_header: '👥 Game Party! <b>{count}</b> people playing <b>{game}</b>:'
+#   same_game_user_format: '👤 {username}'

@@ -34,7 +34,15 @@ Telegram bot that notifies in a group chat when:
 
    For Docker, either create a `.env` file (used by docker-compose) or pass environment variables directly.
 
-6. **Invite the Discord bot to your server** with the OAuth2 URL generator in the Developer Portal:
+6. **(Optional) Customize notification formats**:
+   ```bash
+   cp config.example.yaml config.yaml
+   # Edit config.yaml to customize notification templates
+   ```
+
+   See [CONFIG.md](CONFIG.md) for details on customizing notification messages.
+
+7. **Invite the Discord bot to your server** with the OAuth2 URL generator in the Developer Portal:
    - Scope: `bot`
    - Permissions: `View Channels`
 
@@ -74,6 +82,15 @@ docker run -d \
   -e MIN_STREAM_DURATION_SECONDS=120 \
   -e STREAM_RESTART_GRACE_PERIOD_SECONDS=600 \
   telecord
+
+# Optional: Mount custom config.yaml for notification templates
+docker run -d \
+  -e DISCORD_TOKEN="your_discord_token" \
+  -e TELEGRAM_TOKEN="your_telegram_token" \
+  -e TELEGRAM_CHAT_ID="123456789" \
+  -e DISCORD_GUILD_ID="123456789" \
+  -v ./config.yaml:/app/config.yaml:ro \
+  telecord
 ```
 
 ## Development
@@ -85,3 +102,22 @@ uv run ruff check .
 # Run tests
 uv run pytest
 ```
+
+## Configuration
+
+### Environment Variables
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `DISCORD_TOKEN` | Yes | - | Discord bot token |
+| `TELEGRAM_TOKEN` | Yes | - | Telegram bot token |
+| `TELEGRAM_CHAT_ID` | Yes | - | Telegram chat ID to send notifications to |
+| `TELEGRAM_TOPIC_ID` | No | - | Telegram topic ID (for group chats with topics) |
+| `DISCORD_GUILD_ID` | Yes | - | Discord server ID to monitor |
+| `MIN_SAME_GAME_THRESHOLD` | No | 2 | Minimum users playing same game to trigger notification |
+| `MIN_STREAM_DURATION_SECONDS` | No | 60 | Minimum stream duration before notifying |
+| `STREAM_RESTART_GRACE_PERIOD_SECONDS` | No | 300 | Grace period to avoid duplicate notifications |
+
+### Notification Templates
+
+You can customize notification message formats by creating a `config.yaml` file. See [CONFIG.md](CONFIG.md) for full documentation.

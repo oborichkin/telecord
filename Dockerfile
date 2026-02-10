@@ -14,6 +14,7 @@ RUN uv sync --frozen --no-dev
 
 # Copy application code
 COPY src/ ./src/
+COPY config.example.yaml ./
 
 # Run the application (environment variables must be provided)
 CMD ["uv", "run", "telecord"]

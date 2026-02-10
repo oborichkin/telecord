@@ -122,19 +122,44 @@ class TelegramClient:
         except TelegramError as e:
             logger.error("Failed to send status message: %s", e)
 
-    async def notify_stream_start(self, username: str, game: str | None = None) -> None:
-        """Notify that a user has started streaming on Discord."""
+    async def notify_stream_start(
+        self, username: str, game: str | None = None, channel: str = "Unknown"
+    ) -> None:
+        """Notify that a user has started streaming on Discord.
+
+        Args:
+            username: The display name of the user who started streaming.
+            game: The game being played (if detected).
+            channel: The Discord channel name where the stream is happening.
+        """
+        templates = settings.notification_templates
         safe_username = _escape_html(username)
+        safe_channel = _escape_html(channel)
+
         if game:
             safe_game = _escape_html(game)
-            message = f"🔴 <b>{safe_username}</b> started streaming <b>{safe_game}</b>!"
+            message = templates.stream_with_game.format(
+                username=safe_username, game=safe_game, channel=safe_channel
+            )
         else:
-            message = f"🔴 <b>{safe_username}</b> started streaming on Discord!"
+            message = templates.stream_without_game.format(
+                username=safe_username, channel=safe_channel
+            )
         await self.send_message(message)
 
     async def notify_same_game(self, game: str, usernames: list[str]) -> None:
-        """Notify that multiple users are playing the same game."""
+        """Notify that multiple users are playing the same game.
+
+        Args:
+            game: The name of the game being played.
+            usernames: List of usernames playing the game.
+        """
+        templates = settings.notification_templates
         safe_game = _escape_html(game)
-        safe_users = "\n".join(f"  • {_escape_html(user)}" for user in usernames)
-        message = f"🎮 <b>{len(usernames)} users</b> playing <b>{safe_game}</b>:\n{safe_users}"
+        header = templates.same_game_header.format(count=len(usernames), game=safe_game)
+        safe_users = "\n".join(
+            templates.same_game_user_format.format(username=_escape_html(user))
+            for user in usernames
+        )
+        message = f"{header}\n{safe_users}"
         await self.send_message(message)

@@ -280,7 +280,7 @@ class DiscordClient(discord.Client):
 
             # Send to Telegram
             if self._telegram:
-                await self._telegram.notify_stream_start(member.display_name, game)
+                await self._telegram.notify_stream_start(member.display_name, game, channel)
 
         except asyncio.CancelledError:
             # Task was cancelled (user stopped streaming)
