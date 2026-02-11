@@ -73,6 +73,7 @@ class TelegramClient:
                 message_thread_id=self.topic_id,
                 text=message,
                 parse_mode=ParseMode.HTML,
+                disable_web_page_preview=True,
             )
             logger.debug("Message sent to Telegram")
         except TelegramError as e:
