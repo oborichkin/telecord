@@ -27,10 +27,10 @@ class TestTelegramClient:
         return TelegramClient()
 
     @pytest.mark.asyncio
-    async def test_notify_stream_start_with_deep_link(
+    async def test_notify_stream_start_with_link(
         self, telegram_client: TelegramClient
     ) -> None:
-        """Test stream notification includes deep link by default."""
+        """Test stream notification includes link by default."""
         # Mock the application and bot
         mock_bot = MagicMock()
         mock_bot.send_message = AsyncMock()
@@ -62,16 +62,16 @@ class TestTelegramClient:
         assert "Minecraft" in message
         assert "#gaming" in message
 
-        # Check the message contains the deep link
-        assert "discord://-/channels/987654321/123456789" in message
+        # Check the message contains the link
+        assert "https://discord.com/channels/987654321/123456789" in message
         assert "Open in Discord" in message
-        assert '<a href="discord://-/channels/987654321/123456789">Open in Discord</a>' in message
+        assert '<a href="https://discord.com/channels/987654321/123456789">Open in Discord</a>' in message
 
     @pytest.mark.asyncio
-    async def test_notify_stream_start_custom_deep_link_text(
+    async def test_notify_stream_start_custom_link_text(
         self, telegram_client: TelegramClient
     ) -> None:
-        """Test stream notification with custom deep link text."""
+        """Test stream notification with custom link text."""
         # Mock the application and bot
         telegram_client._application = MagicMock()
         telegram_client._application.bot = MagicMock()
@@ -99,10 +99,10 @@ class TestTelegramClient:
         mock_bot.send_message.assert_called_once()
         call_args = mock_bot.send_message.call_args
 
-        # Check the message contains the custom deep link text
+        # Check the message contains the custom link text
         message = call_args.kwargs["text"]
         assert "Join stream" in message
-        assert "discord://-/channels/987654321/555555555" in message
+        assert "https://discord.com/channels/987654321/555555555" in message
         # Should NOT contain default text
         assert "Open in Discord" not in message
 
@@ -110,7 +110,7 @@ class TestTelegramClient:
     async def test_notify_stream_start_no_channel_id(
         self, telegram_client: TelegramClient
     ) -> None:
-        """Test stream notification without channel_id does not add deep link."""
+        """Test stream notification without channel_id does not add link."""
         # Mock the application and bot
         mock_bot = MagicMock()
         mock_bot.send_message = AsyncMock()
@@ -136,16 +136,16 @@ class TestTelegramClient:
         mock_bot.send_message.assert_called_once()
         call_args = mock_bot.send_message.call_args
 
-        # Check the message has empty deep link (no channel_id)
+        # Check the message has empty link (no channel_id)
         message = call_args.kwargs["text"]
-        assert "discord://-" not in message
+        assert "discord.com/channels/" not in message
         assert "{deep_link}" not in message
 
     @pytest.mark.asyncio
-    async def test_notify_stream_start_html_escaping_deep_link_text(
+    async def test_notify_stream_start_html_escaping_link_text(
         self, telegram_client: TelegramClient
     ) -> None:
-        """Test that deep link text is HTML escaped."""
+        """Test that link text is HTML escaped."""
         # Mock the application and bot
         telegram_client._application = MagicMock()
         telegram_client._application.bot = MagicMock()
@@ -173,17 +173,17 @@ class TestTelegramClient:
         mock_bot.send_message.assert_called_once()
         call_args = mock_bot.send_message.call_args
 
-        # Check the deep link text is HTML escaped
+        # Check the link text is HTML escaped
         message = call_args.kwargs["text"]
         assert "&lt;b&gt;Join&lt;/b&gt; stream" in message
         # The link should still work
-        assert "discord://-/channels/987654321/888888888" in message
+        assert "https://discord.com/channels/987654321/888888888" in message
 
     @pytest.mark.asyncio
     async def test_notify_stream_start_without_game(
         self, telegram_client: TelegramClient
     ) -> None:
-        """Test stream notification without game still includes deep link."""
+        """Test stream notification without game still includes link."""
         # Mock the application and bot
         mock_bot = MagicMock()
         mock_bot.send_message = AsyncMock()
@@ -209,11 +209,11 @@ class TestTelegramClient:
         mock_bot.send_message.assert_called_once()
         call_args = mock_bot.send_message.call_args
 
-        # Check the message contains deep link even without game
+        # Check the message contains link even without game
         message = call_args.kwargs["text"]
         assert "Frank" in message
         assert "#general" in message
-        assert "discord://-/channels/987654321/222222222" in message
+        assert "https://discord.com/channels/987654321/222222222" in message
 
     @pytest.mark.asyncio
     async def test_notify_stream_start_chat_and_topic_ids(
@@ -270,10 +270,10 @@ class TestTelegramClient:
         # No exception means the method handled None correctly
 
     @pytest.mark.asyncio
-    async def test_notify_same_game_with_deep_link(
+    async def test_notify_same_game_with_link(
         self, telegram_client: TelegramClient
     ) -> None:
-        """Test same game notification includes deep link when channel_id provided."""
+        """Test same game notification includes link when channel_id provided."""
         # Mock the application and bot
         mock_bot = MagicMock()
         mock_bot.send_message = AsyncMock()
@@ -298,18 +298,18 @@ class TestTelegramClient:
         mock_bot.send_message.assert_called_once()
         call_args = mock_bot.send_message.call_args
 
-        # Check the message contains the deep link
+        # Check the message contains the link
         message = call_args.kwargs["text"]
         assert "3 users" in message and "Valorant" in message
-        assert "discord://-/channels/987654321/555555555" in message
+        assert "https://discord.com/channels/987654321/555555555" in message
         assert "Open in Discord" in message
         assert "Alice" in message and "Bob" in message and "Charlie" in message
 
     @pytest.mark.asyncio
-    async def test_notify_same_game_without_deep_link(
+    async def test_notify_same_game_without_link(
         self, telegram_client: TelegramClient
     ) -> None:
-        """Test same game notification without channel_id has no deep link."""
+        """Test same game notification without channel_id has no link."""
         # Mock the application and bot
         mock_bot = MagicMock()
         mock_bot.send_message = AsyncMock()
@@ -334,26 +334,26 @@ class TestTelegramClient:
         mock_bot.send_message.assert_called_once()
         call_args = mock_bot.send_message.call_args
 
-        # Check the message does NOT contain deep link
+        # Check the message does NOT contain link
         message = call_args.kwargs["text"]
         assert "2 users" in message and "Minecraft" in message
-        assert "discord://-" not in message
+        assert "discord.com/channels/" not in message
         assert "Open in Discord" not in message
         assert "Diana" in message and "Frank" in message
 
 
 class TestNotificationTemplates:
-    """Tests for NotificationTemplates with deep link fields."""
+    """Tests for NotificationTemplates with link fields."""
 
     def test_default_values(self) -> None:
-        """Test that default templates include deep link placeholder."""
+        """Test that default templates include link placeholder."""
         templates = NotificationTemplates()
         assert "{deep_link}" in templates.stream_with_game
         assert "{deep_link}" in templates.stream_without_game
         assert templates.deep_link_text == "Open in Discord"
 
     def test_custom_deep_link_text(self) -> None:
-        """Test that custom deep link text can be set."""
+        """Test that custom link text can be set."""
         templates = NotificationTemplates(deep_link_text="Join stream")
         assert templates.deep_link_text == "Join stream"
 

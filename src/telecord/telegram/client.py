@@ -141,10 +141,10 @@ class TelegramClient:
         safe_username = _escape_html(username)
         safe_channel = _escape_html(channel)
 
-        # Build the deep link HTML if we have channel_id
+        # Build the link HTML if we have channel_id
         deep_link = ""
         if channel_id:
-            url = f"discord://-/channels/{settings.discord_guild_id}/{channel_id}"
+            url = f"https://discord.com/channels/{settings.discord_guild_id}/{channel_id}"
             safe_text = _escape_html(templates.deep_link_text)
             deep_link = f'<a href="{url}">{safe_text}</a>'
 
@@ -173,10 +173,10 @@ class TelegramClient:
         templates = settings.notification_templates
         safe_game = _escape_html(game)
 
-        # Build the deep link if all players are in the same voice channel
+        # Build the link if all players are in the same voice channel
         deep_link = ""
         if channel_id:
-            url = f"discord://-/channels/{settings.discord_guild_id}/{channel_id}"
+            url = f"https://discord.com/channels/{settings.discord_guild_id}/{channel_id}"
             safe_text = _escape_html(templates.deep_link_text)
             deep_link = f'\n<a href="{url}">{safe_text}</a>'
 
